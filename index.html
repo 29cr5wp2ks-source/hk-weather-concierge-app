@@ -1,0 +1,247 @@
+
+
+<!DOCTYPE html>
+
+<html lang="zh-HK">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<meta name="theme-color" content="#101b35">
+
+<title>香港天氣管家</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{margin:0;background:linear-gradient(160deg,#14294b,#101729 65%,#080f20);color:white;font-family:-apple-system,BlinkMacSystemFont,"Arial",sans-serif;min-height:100vh;padding:24px 18px}
+
+header{display:flex;justify-content:space-between;align-items:center}
+
+h1{font-size:25px;margin:8px 0}
+
+.muted{color:#aabbd5}
+
+.card{background:#ffffff12;border:1px solid #ffffff20;border-radius:24px;padding:22px;margin-top:20px;backdrop-filter:blur(12px)}
+
+.hero{text-align:center;padding:28px 15px}
+
+.icon{font-size:76px;margin:10px}
+
+.temp{font-size:76px;font-weight:200;margin:4px}
+
+.desc{font-size:20px}
+
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+
+.stat{background:#ffffff10;padding:16px;border-radius:17px}
+
+.stat b{display:block;font-size:23px;margin-top:8px}
+
+.forecast{display:flex;justify-content:space-between;gap:8px;text-align:center}
+
+.day{flex:1;background:#ffffff10;border-radius:15px;padding:12px 5px}
+
+.day .weather{font-size:25px;margin:10px 0}
+
+button{border:0;border-radius:14px;background:#75baff;color:#10213d;padding:13px 20px;font-size:16px;font-weight:700}
+
+footer{text-align:center;color:#91a2bd;font-size:12px;margin:25px 0}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+<div><div class="muted">YOUR DAILY WEATHER</div><h1>🌤 香港天氣管家</h1></div>
+
+<button onclick="loadWeather()">更新 ↻</button>
+
+</header>
+
+<section class="card hero">
+
+<div class="muted" id="date">香港 · 即時天氣</div>
+
+<div class="icon" id="icon">🌤️</div>
+
+<div class="temp" id="temp">--°</div>
+
+<div class="desc" id="desc">正在取得天氣資料…</div>
+
+<p class="muted" id="range">最高 --°　最低 --°</p>
+
+</section>
+
+<section class="grid">
+
+<div class="stat">🌡️ 體感溫度<b id="feel">--°</b></div>
+
+<div class="stat">💧 相對濕度<b id="humidity">--%</b></div>
+
+<div class="stat">💨 風速<b id="wind">-- km/h</b></div>
+
+<div class="stat">🌧️ 降雨機率<b id="rain">--%</b></div>
+
+</section>
+
+<section class="card">
+
+<h3>📅 未來天氣預報</h3>
+
+<div class="forecast" id="forecast">
+
+<div class="day">載入中…</div>
+
+</div>
+
+</section>
+
+<section class="card">
+
+<h3>🧥 今日出門建議</h3>
+
+<p id="advice">正在分析天氣…</p>
+
+</section>
+
+<section class="card">
+
+<h3>🕒 三時段天氣</h3>
+
+<div class="grid">
+
+<div class="stat">🌅 早上<b id="morning">--°</b></div>
+
+<div class="stat">☀️ 下午<b id="afternoon">--°</b></div>
+
+<div class="stat">🌙 晚上<b id="night">--°</b></div>
+
+<div class="stat">📍 地點<b>香港</b></div>
+
+</div>
+
+</section>
+
+<section class="card">
+
+<h3>⚠️ 天氣警告</h3>
+
+<p>請留意香港天文台最新天氣警告及特別天氣提示。</p>
+
+<button onclick="window.open('https://www.hko.gov.hk/tc/wxinfo/currwx/warning.htm','_blank')">查看天文台警告 ↗</button>
+
+</section>
+
+<footer>香港天氣管家 · 資料由 Open-Meteo 提供<br>天氣資料僅供參考</footer>
+
+<script>
+
+const $=id=>document.getElementById(id);
+
+const weather={
+
+0:["☀️","天晴"],1:["🌤️","大致天晴"],2:["⛅","部分時間多雲"],
+
+3:["☁️","多雲"],45:["🌫️","有霧"],48:["🌫️","霧"],
+
+51:["🌦️","毛毛雨"],53:["🌦️","毛毛雨"],55:["🌧️","密毛毛雨"],
+
+61:["🌧️","小雨"],63:["🌧️","中雨"],65:["🌧️","大雨"],
+
+80:["🌦️","驟雨"],81:["🌧️","驟雨"],82:["⛈️","猛烈驟雨"],
+
+95:["⛈️","雷暴"],96:["⛈️","雷暴"],99:["⛈️","強雷暴"]
+
+};
+
+function show(code){return weather[code]||["🌥️","天氣變化"]}
+
+async function loadWeather(){
+
+$("desc").textContent="正在更新…";
+
+try{
+
+const url="https://api.open-meteo.com/v1/forecast?latitude=22.3193&longitude=114.1694&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FHong_Kong&forecast_days=5";
+
+const r=await fetch(url);
+
+if(!r.ok)throw Error("資料暫時未能取得");
+
+const d=await r.json(),c=d.current;
+
+const [emoji,label]=show(c.weather_code);
+
+$("icon").textContent=emoji;
+
+$("temp").textContent=Math.round(c.temperature_2m)+"°";
+
+$("desc").textContent=label;
+
+$("feel").textContent=Math.round(c.apparent_temperature)+"°";
+
+$("humidity").textContent=c.relative_humidity_2m+"%";
+
+$("wind").textContent=c.wind_speed_10m+" km/h";
+
+$("rain").textContent=(d.daily.precipitation_probability_max[0]??0)+"%";
+
+$("range").textContent="最高 "+Math.round(d.daily.temperature_2m_max[0])+"°　最低 "+Math.round(d.daily.temperature_2m_min[0])+"°";
+
+$("date").textContent="香港 · "+new Date().toLocaleString("zh-HK",{timeZone:"Asia/Hong_Kong"});
+
+const h=d.hourly;
+
+function hourTemp(target){
+
+const i=h.time.findIndex(t=>new Date(t).getHours()===target&&t.slice(0,10)===c.time.slice(0,10));
+
+return i>=0?Math.round(h.temperature_2m[i])+"°":"--°";
+
+}
+
+$("morning").textContent=hourTemp(8);
+
+$("afternoon").textContent=hourTemp(15);
+
+$("night").textContent=hourTemp(20);
+
+$("forecast").innerHTML=d.daily.time.map((t,i)=>{
+
+const [e,l]=show(d.daily.weather_code[i]);
+
+return `<div class="day"><small>${i===0?"今日":new Date(t).toLocaleDateString("zh-HK",{weekday:"short"})}</small><div class="weather">${e}</div><small>${Math.round(d.daily.temperature_2m_max[i])}°</small><br><small class="muted">${Math.round(d.daily.temperature_2m_min[i])}°</small></div>`;
+
+}).join("");
+
+let advice="天氣一般，出門前留意最新天氣。";
+
+if(c.temperature_2m>=30)advice="天氣炎熱，記得補充水分及做好防曬。";
+
+else if(c.temperature_2m<=16)advice="天氣較涼，建議帶備外套。";
+
+if((d.daily.precipitation_probability_max[0]??0)>=40)advice+=" 降雨機會較高，建議帶備雨傘。";
+
+if(c.wind_speed_10m>=30)advice+=" 風勢較強，戶外活動請小心。";
+
+$("advice").textContent=advice;
+
+}catch(e){$("desc").textContent="暫時未能取得天氣資料，請稍後重試。";$("advice").textContent="請檢查網絡連線。"}
+
+}
+
+loadWeather();
+
+</script>
+
+</body>
+
+</html>
